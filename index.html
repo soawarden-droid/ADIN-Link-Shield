@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ADIN Link Shield — Is this link safe?</title>
+<meta name="description" content="Paste a suspicious link and see in simple words if it looks like phishing, and exactly why. Private and offline: the link never leaves your device.">
+<style>
+  :root{
+    --navy:#071426; --navy2:#0b1e3a; --card:#0e2547; --card2:#102c55;
+    --blue:#2f7bff; --cyan:#38d6f5; --text:#eaf2ff; --muted:#9db4d6;
+    --green:#2fd67c; --amber:#ffb02e; --red:#ff5470; --border:#1e3f73;
+  }
+  *{box-sizing:border-box; margin:0; padding:0}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:radial-gradient(1100px 600px at 80% -10%, #14407e 0%, var(--navy) 55%) , var(--navy);
+    color:var(--text); min-height:100vh; padding:28px 16px 20px;
+  }
+  .wrap{max-width:880px; margin:0 auto}
+  header{display:flex; align-items:center; gap:14px; margin-bottom:6px}
+  .logo{flex:0 0 auto; filter:drop-shadow(0 6px 18px rgba(47,123,255,.45))}
+  h1{font-size:clamp(26px,5vw,40px); letter-spacing:.5px; line-height:1.05}
+  h1 .adin{color:var(--cyan)}
+  .tag{color:var(--muted); font-size:clamp(14px,2.6vw,17px); margin:8px 0 20px; max-width:640px; line-height:1.5}
+  .tag b{color:var(--text)}
+  .card{background:linear-gradient(180deg,var(--card2),var(--card)); border:1px solid var(--border);
+        border-radius:18px; padding:20px; box-shadow:0 18px 44px rgba(0,0,0,.42)}
+  label{font-size:13px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--cyan)}
+  .row{display:flex; gap:10px; margin-top:10px}
+  input[type=text]{
+    flex:1; min-width:0; background:#081a36; border:1.5px solid var(--border); color:var(--text);
+    border-radius:12px; padding:15px 16px; font-size:16px; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    outline:none; transition:border-color .15s;
+  }
+  input[type=text]:focus{border-color:var(--blue)}
+  input[type=text]::placeholder{color:#5f7cab}
+  button.check{
+    background:linear-gradient(180deg,#3d8bff,#1f63e0); color:#fff; border:0; border-radius:12px;
+    padding:0 24px; font-size:16px; font-weight:800; cursor:pointer; white-space:nowrap;
+    box-shadow:0 8px 22px rgba(47,123,255,.4);
+  }
+  button.check:hover{filter:brightness(1.08)} button.check:active{transform:translateY(1px)}
+  .privacy{margin-top:12px; color:var(--muted); font-size:13.5px; display:flex; gap:8px; align-items:flex-start; line-height:1.45}
+  .privacy svg{flex:0 0 auto; margin-top:1px}
+  .examples{margin-top:18px}
+  .examples p{font-size:13px; color:var(--muted); margin-bottom:9px; font-weight:600}
+  .chips{display:flex; flex-wrap:wrap; gap:8px}
+  .chip{
+    background:#0a1f42; border:1px solid var(--border); color:var(--text); border-radius:999px;
+    padding:8px 13px; font-size:13px; cursor:pointer; font-family:ui-monospace,Menlo,Consolas,monospace;
+    max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+  .chip:hover{border-color:var(--blue); background:#0d2757}
+  .chip .dot{display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:7px; vertical-align:1px}
+  .dot.g{background:var(--green)} .dot.a{background:var(--amber)} .dot.r{background:var(--red)}
+
+  #result{margin-top:22px; display:none}
+  .verdict{display:flex; gap:18px; align-items:center; border-radius:18px; padding:20px;
+           border:1.5px solid var(--border); background:linear-gradient(180deg,var(--card2),var(--card))}
+  .verdict.safe{border-color:#14532d; background:linear-gradient(180deg,#0c2f22,#0a241c)}
+  .verdict.careful{border-color:#6b4a08; background:linear-gradient(180deg,#33240a,#241a08)}
+  .verdict.phish{border-color:#6e1226; background:linear-gradient(180deg,#360d1c,#270a16)}
+  .badge{flex:0 0 auto; width:74px; height:74px; border-radius:50%; display:flex; flex-direction:column;
+         align-items:center; justify-content:center; font-weight:900; line-height:1}
+  .safe .badge{background:rgba(47,214,124,.14); color:var(--green); border:2px solid var(--green)}
+  .careful .badge{background:rgba(255,176,46,.13); color:var(--amber); border:2px solid var(--amber)}
+  .phish .badge{background:rgba(255,84,112,.13); color:var(--red); border:2px solid var(--red)}
+  .badge .num{font-size:27px} .badge .lbl{font-size:9px; letter-spacing:.14em; margin-top:3px; font-weight:700}
+  .verdict h2{font-size:clamp(21px,4vw,29px); line-height:1.15}
+  .safe h2{color:var(--green)} .careful h2{color:var(--amber)} .phish h2{color:var(--red)}
+  .verdict .sub{color:var(--muted); margin-top:5px; font-size:15px; line-height:1.5}
+  .dest{margin-top:14px; background:#081a36; border:1px dashed var(--border); border-radius:14px; padding:14px 16px}
+  .dest .k{font-size:12px; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); font-weight:700}
+  .dest .v{font-size:clamp(20px,4.4vw,30px); font-weight:900; font-family:ui-monospace,Menlo,Consolas,monospace;
+           word-break:break-all; margin-top:3px}
+  .dest .note{color:var(--muted); font-size:13.5px; margin-top:5px; line-height:1.5}
+  .meter{height:10px; border-radius:99px; background:#081a36; margin-top:16px; overflow:hidden; border:1px solid var(--border)}
+  .meter i{display:block; height:100%; border-radius:99px; transition:width .5s ease}
+  .meterlbl{display:flex; justify-content:space-between; color:var(--muted); font-size:12px; margin-top:6px; font-weight:600}
+
+  h3.sec{margin:24px 0 12px; font-size:15px; letter-spacing:.1em; text-transform:uppercase; color:var(--cyan)}
+  .finding{display:flex; gap:13px; background:var(--card); border:1px solid var(--border);
+           border-radius:14px; padding:15px 16px; margin-bottom:10px}
+  .finding .ic{flex:0 0 auto; width:34px; height:34px; border-radius:10px; display:flex; align-items:center; justify-content:center}
+  .finding.high .ic{background:rgba(255,84,112,.15); color:var(--red)}
+  .finding.med  .ic{background:rgba(255,176,46,.15); color:var(--amber)}
+  .finding.low  .ic{background:rgba(56,214,245,.13); color:var(--cyan)}
+  .finding.ok   .ic{background:rgba(47,214,124,.13); color:var(--green)}
+  .finding h4{font-size:16px; line-height:1.3}
+  .finding p{color:var(--muted); font-size:14.5px; line-height:1.55; margin-top:3px}
+  .finding code{background:#081a36; border:1px solid var(--border); border-radius:6px; padding:1px 6px;
+                font-family:ui-monospace,Menlo,Consolas,monospace; font-size:13px; color:var(--text); word-break:break-all}
+  .sev{margin-left:auto; flex:0 0 auto; font-size:10.5px; font-weight:900; letter-spacing:.12em;
+       padding:4px 8px; border-radius:99px; height:fit-content}
+  .high .sev{background:rgba(255,84,112,.16); color:var(--red)}
+  .med .sev{background:rgba(255,176,46,.16); color:var(--amber)}
+  .low .sev{background:rgba(56,214,245,.14); color:var(--cyan)}
+  .ok .sev{background:rgba(47,214,124,.14); color:var(--green)}
+
+  .limits{margin-top:26px; background:#0a1f42; border:1px solid var(--border); border-radius:14px;
+          padding:16px 18px; color:var(--muted); font-size:14px; line-height:1.6}
+  .limits b{color:var(--text)}
+  footer{margin-top:26px; text-align:center; color:#6d87b3; font-size:13.5px; line-height:1.7}
+  footer a{color:var(--cyan); text-decoration:none}
+  @media (max-width:560px){
+    .row{flex-direction:column} button.check{padding:15px}
+    .verdict{flex-direction:column; text-align:center; align-items:center}
+    .sev{display:none}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <svg class="logo" width="54" height="60" viewBox="0 0 54 60" aria-hidden="true">
+      <path d="M27 2 L50 9 V28 C50 44 40 53 27 58 C14 53 4 44 4 28 V9 Z" fill="#0e2c5c" stroke="#2f7bff" stroke-width="2.5"/>
+      <path d="M27 8 L44 13.5 V28 C44 40 37 47.5 27 52 C17 47.5 10 40 10 28 V13.5 Z" fill="#123a7d"/>
+      <path d="M18 29 L25 36 L37 21" fill="none" stroke="#38d6f5" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <h1><span class="adin">ADIN</span> Link Shield</h1>
+  </header>
+  <p class="tag">Someone sent you a link and your stomach says <b>“hmm…”</b>? Paste it here.
+     Link Shield reads the link like a detective and tells you in simple words if it looks like
+     <b>phishing</b> (a fake page that steals passwords) — and exactly why.</p>
+
+  <div class="card">
+    <label for="url">Paste the suspicious link</label>
+    <div class="row">
+      <input type="text" id="url" placeholder="https://example.com/login" autocomplete="off"
+             autocapitalize="off" spellcheck="false" inputmode="url">
+      <button class="check" id="go">Check link</button>
+    </div>
+    <div class="privacy">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#38d6f5" stroke-width="2.2" stroke-linecap="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+      <span><b style="color:var(--text)">Private by design:</b> the check runs 100% on your device.
+      The link is never sent anywhere, never stored, and this page works offline.</span>
+    </div>
+    <div class="examples">
+      <p>Try an example — tap one:</p>
+      <div class="chips" id="chips"></div>
+    </div>
+  </div>
+
+  <div id="result" aria-live="polite"></div>
+
+  <div class="limits">
+    <b>Honest limits:</b> Link Shield is a helper, not a guarantee. It reads the <i>shape</i> of a link —
+    it never visits the page. A clean-looking link can still lead to a bad page, and a strange-looking
+    link can be innocent. If a link asks for your password, money, or a code from your phone,
+    stop and go to the real app or website yourself instead of tapping the link.
+  </div>
+
+  <footer>Built by ADIN — <a href="https://adin-company.netlify.app">adin-company.netlify.app</a><br>
+  One HTML file · no tracking · works offline</footer>
+</div>
+
+<script>
+"use strict";
+/* ============ ADIN Link Shield — analysis engine (pure, testable) ============ */
+
+// Well-known brands phishers love to copy: name -> real domains
+var BRANDS = {
+  paypal:["paypal.com"], google:["google.com"], gmail:["gmail.com","google.com"],
+  microsoft:["microsoft.com","live.com","outlook.com"], apple:["apple.com","icloud.com"],
+  amazon:["amazon.com"], facebook:["facebook.com","fb.com"], instagram:["instagram.com"],
+  telegram:["telegram.org","t.me"], whatsapp:["whatsapp.com","wa.me"],
+  netflix:["netflix.com"], binance:["binance.com"], github:["github.com"],
+  linkedin:["linkedin.com"], twitter:["twitter.com","x.com"], youtube:["youtube.com"],
+  spotify:["spotify.com"], steam:["steampowered.com","steamcommunity.com"],
+  chase:["chase.com"], wellsfargo:["wellsfargo.com"], bankofamerica:["bankofamerica.com"],
+  coinbase:["coinbase.com"], metamask:["metamask.io"], discord:["discord.com","discord.gg"],
+  tiktok:["tiktok.com"], yahoo:["yahoo.com"], adobe:["adobe.com"], dropbox:["dropbox.com"]
+};
+var SHORTENERS = ["bit.ly","tinyurl.com","t.co","goo.gl","ow.ly","is.gd","buff.ly","rebrand.ly",
+  "cutt.ly","rb.gy","shorturl.at","tiny.cc","s.id","bl.ink","v.gd","qr.ae","trib.al"];
+// Endings that show up again and again in scam links (cheap / free to register)
+var RISKY_TLDS = ["zip","mov","top","xyz","click","loan","work","buzz","quest","sbs","cfd","icu",
+  "gq","tk","ml","ga","cf","rest","fun","online","site","live","pro","vip","win","bid","men",
+  "party","science","trade","webcam","accountant","date","faith","review","stream","download","racing"];
+var KEYWORDS = ["login","log-in","signin","sign-in","verify","verification","secure","security",
+  "account","update","confirm","password","recover","recovery","wallet","billing","suspended",
+  "unlock","validate","authenticate","webscr","cmd=","session","token"];
+var SECOND_LEVEL = ["co.uk","org.uk","com.au","net.au","co.nz","com.br","com.cn","co.jp","co.in",
+  "com.pk","com.af","org.af","gov.af","edu.af","com.tr","co.za","com.mx","com.sg","com.hk","co.kr"];
+
+function levenshtein(a,b){ // Damerau: swapping two neighbour letters counts as 1 (payapl -> paypal)
+  var m=a.length,n=b.length,d=[],i,j,cost;
+  for(i=0;i<=m;i++){d[i]=[i];}
+  for(j=0;j<=n;j++){d[0][j]=j;}
+  for(i=1;i<=m;i++)for(j=1;j<=n;j++){
+    cost=a[i-1]===b[j-1]?0:1;
+    d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+cost);
+    if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1]) d[i][j]=Math.min(d[i][j],d[i-2][j-2]+1);
+  }
+  return d[m][n];
+}
+// Fold classic letter tricks back to the letter they imitate: paypa1 -> paypal, rnicrosoft -> microsoft
+function untrick(s){
+  return s.toLowerCase()
+    .replace(/rn/g,"m").replace(/vv/g,"w").replace(/cl/g,"d")
+    .replace(/0/g,"o").replace(/1/g,"l").replace(/3/g,"e").replace(/4/g,"a")
+    .replace(/5/g,"s").replace(/7/g,"t").replace(/8/g,"b").replace(/\$/g,"s").replace(/@/g,"a")
+    .replace(/-/g,"");
+}
+function registrableDomain(host){
+  var parts=host.split(".").filter(Boolean);
+  if(parts.length<=2) return host;
+  var last2=parts.slice(-2).join(".");
+  if(SECOND_LEVEL.indexOf(last2)>-1) return parts.slice(-3).join(".");
+  return last2;
+}
+function isIP(host){
+  if(/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) return true;
+  if(host.indexOf(":")>-1) return true;               // IPv6
+  if(/^\d+$/.test(host)) return true;                  // one big number = hidden IP
+  if(/^0x[0-9a-f]+$/i.test(host)) return true;         // hex IP trick
+  return false;
+}
+
+function analyzeLink(rawInput){
+  var findings=[]; // {level: high|med|low|ok, title, detail, points}
+  function add(level,title,detail,points){ findings.push({level:level,title:title,detail:detail,points:points}); }
+
+  var input=String(rawInput||"").trim();
+  if(!input) return {ok:false,error:"Paste a link first."};
+  if(/\s/.test(input)) return {ok:false,error:"That has spaces in it — a real link never has spaces. Copy the whole link again."};
+
+  var schemeMatch=input.match(/^([a-z][a-z0-9+.-]*):/i);
+  var scheme=schemeMatch?schemeMatch[1].toLowerCase():null;
+  if(scheme && ["http","https"].indexOf(scheme)===-1){
+    if(["javascript","data","vbscript","file"].indexOf(scheme)>-1){
+      add("high","This is not a normal web link",
+        "It starts with <code>"+scheme+":</code> — links like this can run code or open files on your device. Never tap one that a stranger sent you.",70);
+      return finish(input,null,findings);
+    }
+    add("med","Unusual link type",
+      "It starts with <code>"+scheme+":</code> instead of <code>https:</code>. That can be normal for apps, but be careful with links from strangers.",25);
+  }
+  var toParse=scheme?input:"https://"+input;
+  var u;
+  try{ u=new URL(toParse); }
+  catch(e){ return {ok:false,error:"That does not look like a link I can read. Check you copied all of it."}; }
+
+  var host=u.hostname.toLowerCase();
+  var reg=isIP(host)?host:registrableDomain(host);
+  var labels=host.split(".").filter(Boolean);
+  var sld=reg.split(".")[0]||"";
+  var subLabels=isIP(host)?[]:labels.slice(0,labels.length-reg.split(".").length);
+  var pathQuery=(u.pathname+"?"+u.search).toLowerCase();
+  var officialBrand=null;
+  Object.keys(BRANDS).forEach(function(b){
+    if(BRANDS[b].indexOf(reg)>-1 && (!officialBrand || b===sld)) officialBrand=b;
+  });
+
+  /* --- the @ trick: everything before @ is just a costume --- */
+  if(u.username || u.password){
+    var costume=decodeURIComponent(u.username||"");
+    add("high","The @ trick — a costume on the link",
+      "Everything before the <code>@</code> is decoration. The link shows <code>"+esc(costume)+
+      "</code> to fool your eyes, but you would really go to <code>"+esc(host)+"</code>. Real companies never send links like this.",45);
+  }
+
+  /* --- brand hiding in subdomain / path --- */
+  if(!officialBrand){
+    Object.keys(BRANDS).forEach(function(b){
+      var inSub=subLabels.some(function(l){return untrick(l)===b || l.indexOf(b)>-1;});
+      var inUser=u.username && untrick(decodeURIComponent(u.username)).indexOf(b)>-1;
+      if(inSub){
+        add("high","A famous name is hiding in the address",
+          "The link contains <code>"+b+"</code>, but that word sits in the <i>front</i> part of the address, where anyone can write anything. "+
+          "The real owner is the end part: <code>"+esc(reg)+"</code>. This is the oldest phishing trick in the book.",45);
+      } else if(inUser){
+        add("high","A famous name is used as a costume",
+          "The name <code>"+b+"</code> appears before the <code>@</code>, but that part does not decide where you go. "+
+          "The real destination is <code>"+esc(reg)+"</code>.",40);
+      }
+    });
+  }
+
+  /* --- lookalike / misspelled brand in the real domain --- */
+  if(!officialBrand && !isIP(host)){
+    Object.keys(BRANDS).forEach(function(b){
+      if(sld===b) return;
+      var folded=untrick(sld);
+      if(folded===b){
+        add("high","Lookalike letters imitate “"+cap(b)+"”",
+          "The real domain is <code>"+esc(reg)+"</code>. Read it letter by letter — some letters are swapped for lookalikes "+
+          "(like <code>1</code> for <code>l</code>, <code>0</code> for <code>o</code>, or <code>rn</code> for <code>m</code>) so your eyes glide over it. "+
+          "The real "+cap(b)+" lives at <code>"+BRANDS[b][0]+"</code>.",50);
+      } else if(sld.indexOf(b)>-1 && sld.length>b.length){
+        add("high","“"+cap(b)+"” glued into a fake domain",
+          "The real domain is <code>"+esc(reg)+"</code>. It borrows the name <code>"+b+"</code> and glues extra words to it. "+
+          "The real "+cap(b)+" is <code>"+BRANDS[b][0]+"</code> — anything longer is somebody else.",40);
+      } else if(b.length>=5 && sld.length>=4){
+        var dist=levenshtein(folded,b);
+        if(dist===1 || (dist===2 && b.length>=7)){
+          add("high","Almost “"+cap(b)+"” — but spelled wrong",
+            "The real domain is <code>"+esc(reg)+"</code>, which is "+dist+" letter"+(dist>1?"s":"")+
+            " away from <code>"+b+"</code>. Phishers register these near-miss spellings hoping you won't notice. "+
+            "The real "+cap(b)+" is <code>"+BRANDS[b][0]+"</code>.",45);
+        }
+      }
+    });
+  }
+
+  /* --- IP address instead of a name --- */
+  if(isIP(host)){
+    add("high","Numbers instead of a name",
+      "The link goes to a raw number address (<code>"+esc(host)+"</code>) instead of a website name. "+
+      "Banks and big companies use names. Number addresses are a classic sign of a throwaway scam page.",35);
+  }
+
+  /* --- punycode / unicode tricks --- */
+  if(host.indexOf("xn--")>-1){
+    add("high","Hidden foreign letters (punycode)",
+      "Part of the address starts with <code>xn--</code>. That means the real name uses special letters that can look exactly like English letters — "+
+      "for example a Cyrillic <code>а</code> that looks like <code>a</code>. Scammers use this to clone famous names perfectly.",40);
+  } else if(/[^\x00-\x7F]/.test(host)){
+    add("med","Special lookalike letters in the name",
+      "The address contains letters outside plain English. Some of them can look identical to English letters, which is how perfect fake copies are made. Read the domain very carefully.",30);
+  }
+
+  /* --- shorteners hide the destination --- */
+  if(SHORTENERS.indexOf(reg)>-1){
+    add("med","Shortened link — destination hidden",
+      "This is a link shortener (<code>"+esc(reg)+"</code>). It is a sealed envelope: nobody can see where it really goes until it opens. "+
+      "Short links are sometimes fine, but from a stranger they deserve suspicion.",28);
+  }
+
+  /* --- risky ending --- */
+  var tld=labels[labels.length-1]||"";
+  if(!officialBrand && RISKY_TLDS.indexOf(tld)>-1){
+    add("med","Cheap, scam-prone ending: ."+esc(tld),
+      "Addresses ending in <code>."+esc(tld)+"</code> are very cheap or free, so scammers burn through them. "+
+      "Real companies usually live on <code>.com</code>, <code>.org</code>, or their country ending.",18);
+  }
+
+  /* --- too many subdomains --- */
+  if(subLabels.length>=3){
+    add("med","A long chain of front-words",
+      "The address has "+subLabels.length+" words stacked in front of <code>"+esc(reg)+"</code>. "+
+      "Long chains are used to push the real destination out of sight on a small phone screen.",16);
+  } else if(subLabels.length===2 && !officialBrand){
+    add("low","Extra front-words in the address",
+      "There are two words in front of the real domain <code>"+esc(reg)+"</code>. Not proof of a scam, but remember: only the end part tells you who owns the page.",7);
+  }
+
+  /* --- http vs https --- */
+  if(u.protocol==="http:"){
+    add("med","Not a secure connection (http)",
+      "The link uses <code>http</code> without the <b>s</b>. Anything you type there travels unprotected, and real login pages almost always use <code>https</code>.",18);
+  }
+
+  /* --- non-standard port --- */
+  if(u.port && u.port!=="80" && u.port!=="443"){
+    add("low","Unusual door number (port "+esc(u.port)+")",
+      "Normal websites use the standard doors. A strange port like <code>:"+esc(u.port)+"</code> often means a quickly-made page on a rented computer.",10);
+  }
+
+  /* --- scary keywords --- */
+  if(!officialBrand){
+    var found=KEYWORDS.filter(function(k){ return pathQuery.indexOf(k)>-1 || host.indexOf(k)>-1; });
+    var uniq=found.filter(function(k,i){return found.indexOf(k)===i;});
+    if(uniq.length>=2){
+      add("med","“Hurry, verify your account” words",
+        "The link contains words like "+uniq.slice(0,4).map(function(k){return "<code>"+k+"</code>";}).join(", ")+
+        ". Scam links love these words because they make you panic and tap fast.",16);
+    } else if(uniq.length===1){
+      add("low","One pressure word: “"+uniq[0]+"”",
+        "The link mentions <code>"+uniq[0]+"</code>. Normal on a real site, worth a second look on an unknown one.",6);
+    }
+  }
+
+  /* --- long / random-looking path --- */
+  var segs=u.pathname.split("/").filter(Boolean);
+  var randomSeg=segs.some(function(s){ return s.length>=18 && /[0-9]/.test(s) && /[a-z]/i.test(s); });
+  if(input.length>90){
+    add("low","Very long link",
+      "This link is "+input.length+" characters long. Long links can hide the real destination and tracking tricks in the tail.",6);
+  }
+  if(randomSeg){
+    add("low","Random-looking code in the link",
+      "Part of the link is a long jumble of letters and numbers. That can be a tracking code — or a one-time scam address made just for you.",6);
+  }
+
+  /* --- digits & hyphens stuffing in domain --- */
+  var digits=(sld.match(/\d/g)||[]).length, hyphens=(sld.match(/-/g)||[]).length;
+  if(!officialBrand && !isIP(host) && (digits>=3 || hyphens>=2)){
+    add("low","Messy domain name",
+      "The name <code>"+esc(sld)+"</code> is stuffed with "+(digits>=3?"numbers":"dashes")+
+      ". Real brands keep their names clean; throwaway scam domains often look like this.",8);
+  }
+
+  /* --- redirect parameter --- */
+  var redir=["url","redirect","next","return","goto","dest","target"].some(function(p){
+    var v=u.searchParams.get(p); return v && /^https?:/i.test(v);
+  });
+  if(redir){
+    add("med","The link bounces you somewhere else",
+      "Inside this link hides a second address it will send you to. Bounce links are used to make a bad destination wear a good link's clothes.",18);
+  }
+
+  if(officialBrand && findings.length===0){
+    add("ok","This is the real "+cap(officialBrand)+" address",
+      "The destination <code>"+esc(reg)+"</code> matches "+cap(officialBrand)+"'s real domain, with no tricks in front of it. "+
+      "Still, only type your password if you expected this link.",0);
+  } else if(findings.length===0){
+    add("ok","No tricks found in the link's shape",
+      "The address is clean: a normal name, secure connection, no costumes, no lookalike letters. "+
+      "That does not prove the page is honest — it only means the link itself shows no warning signs.",0);
+  }
+
+  return finish(input,{url:u,host:host,reg:reg,officialBrand:officialBrand},findings);
+}
+
+function finish(input,info,findings){
+  var score=Math.min(100,findings.reduce(function(s,f){return s+f.points;},0));
+  var verdict=score>=50?"phish":(score>=20?"careful":"safe");
+  var order={high:0,med:1,low:2,ok:3};
+  findings.sort(function(a,b){return order[a.level]-order[b.level] || b.points-a.points;});
+  return {ok:true,input:input,info:info,findings:findings,score:score,verdict:verdict};
+}
+function cap(s){return s.charAt(0).toUpperCase()+s.slice(1);}
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
+
+/* ================= UI ================= */
+var EXAMPLES=[
+  {url:"https://www.paypal.com/signin", dot:"g"},
+  {url:"https://github.com/soawarden-droid", dot:"g"},
+  {url:"https://bit.ly/3xYzAbc", dot:"a"},
+  {url:"https://paypal.com.secure-login.xyz/verify", dot:"r"},
+  {url:"http://paypa1.com/login", dot:"r"},
+  {url:"https://paypal.com@evil-login.top/verify-account", dot:"r"}
+];
+var ICONS={
+  high:'<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3 L22 20 H2 Z"/><path d="M12 10v4M12 17.5v.5"/></svg>',
+  med:'<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.5"/></svg>',
+  low:'<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>',
+  ok:'<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5 L9.5 18 L20 6"/></svg>'
+};
+var VERDICTS={
+  safe:{title:"Looks safe",sub:"No phishing tricks found in this link. Stay normally careful, like always."},
+  careful:{title:"Be careful",sub:"Some warning signs. Do not type a password or code until you are sure who sent this."},
+  phish:{title:"Looks like phishing",sub:"Strong scam signs. Do not open it, do not type anything. Go to the real app or website yourself."}
+};
+
+function render(res){
+  var box=document.getElementById("result");
+  if(!res.ok){
+    box.style.display="block";
+    box.innerHTML='<div class="verdict careful"><div class="badge"><span class="num">?</span><span class="lbl">HMM</span></div>'+
+      '<div><h2 style="color:var(--amber)">I cannot read that link</h2><p class="sub">'+esc(res.error)+'</p></div></div>';
+    return;
+  }
+  var v=VERDICTS[res.verdict];
+  var dest=res.info?res.info.reg:"—";
+  var meterColor=res.verdict==="phish"?"var(--red)":res.verdict==="careful"?"var(--amber)":"var(--green)";
+  var html='<div class="verdict '+res.verdict+'">'+
+    '<div class="badge"><span class="num">'+res.score+'</span><span class="lbl">RISK / 100</span></div>'+
+    '<div><h2>'+v.title+'</h2><p class="sub">'+v.sub+'</p></div></div>';
+  if(res.info){
+    html+='<div class="dest"><div class="k">You would really go to</div><div class="v">'+esc(dest)+'</div>'+
+      '<div class="note">Only this end part of the address decides who owns the page. '+
+      'Everything in front of it can be written by anybody.</div></div>';
+  }
+  html+='<div class="meter"><i style="width:'+res.score+'%;background:'+meterColor+'"></i></div>'+
+        '<div class="meterlbl"><span>Safe</span><span>Careful</span><span>Phishing</span></div>';
+  html+='<h3 class="sec">Why — in simple words</h3>';
+  res.findings.forEach(function(f){
+    html+='<div class="finding '+f.level+'"><div class="ic">'+ICONS[f.level]+'</div>'+
+      '<div><h4>'+f.title+'</h4><p>'+f.detail+'</p></div>'+
+      '<span class="sev">'+(f.level==="ok"?"GOOD":f.level.toUpperCase())+'</span></div>';
+  });
+  box.innerHTML=html;
+  box.style.display="block";
+}
+
+function run(){
+  var val=document.getElementById("url").value;
+  render(analyzeLink(val));
+}
+if(typeof document!=="undefined"){
+  var chips=document.getElementById("chips");
+  EXAMPLES.forEach(function(ex){
+    var b=document.createElement("button");
+    b.className="chip"; b.type="button";
+    b.innerHTML='<span class="dot '+ex.dot+'"></span>'+esc(ex.url);
+    b.addEventListener("click",function(){
+      document.getElementById("url").value=ex.url; run();
+      document.getElementById("result").scrollIntoView({behavior:"smooth",block:"start"});
+    });
+    chips.appendChild(b);
+  });
+  document.getElementById("go").addEventListener("click",run);
+  document.getElementById("url").addEventListener("keydown",function(e){ if(e.key==="Enter") run(); });
+  document.getElementById("url").addEventListener("input",function(){
+    if(this.value.trim().length>4) run();
+  });
+  // ?demo=1 preloads a phishing example (used for the screenshot; harmless)
+  if(/[?&]demo=1/.test(location.search)){
+    document.getElementById("url").value="https://paypal.com.secure-login.xyz/verify-account";
+    run();
+  }
+  window.__adinLinkShield={analyzeLink:analyzeLink,EXAMPLES:EXAMPLES};
+}
+if(typeof module!=="undefined" && module.exports){ module.exports={analyzeLink:analyzeLink}; }
+</script>
+</body>
+</html>
